@@ -2,71 +2,76 @@
 "use strict";
 
 /* =========================================
-   MUSTARA CRM - CORE APPLICATION
+   MUSTARA CRM - APPLICATION CORE
    ========================================= */
 
 const DB_KEY = "mustara_crm_database_v1";
 const SESSION_KEY = "mustara_crm_session";
 
-const $ = (selector) => document.querySelector(selector);
-
-const makeId = () =>
-  Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const $ = selector => document.querySelector(selector);
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-const money = (amount) =>
-  "TZS " + Number(amount || 0).toLocaleString("en-TZ");
+const money = amount =>
+  new Intl.NumberFormat("en-TZ", {
+    style: "currency",
+    currency: db.settings.currency || "TZS",
+    maximumFractionDigits: 0
+  }).format(Number(amount) || 0);
 
-const escapeHTML = (value) =>
-  String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[char]);
+let db = loadDatabase();
 
-const emptyDatabase = () => ({
-  customers: [],
-  products: [],
-  suppliers: [],
-  sales: [],
-  payments: [],
-  expenses: [],
-  stockMovements: [],
-  campaigns: [],
-  settings: {
-    businessName: "MUSTARA",
-    phone: "",
-    email: "",
-    location: "",
-    currency: "TZS"
-  }
-});
+
+/* =========================================
+   DATABASE
+   ========================================= */
+
+function emptyDatabase() {
+  return {
+    customers: [],
+    products: [],
+    suppliers: [],
+    sales: [],
+    payments: [],
+    expenses: [],
+    stockMovements: [],
+    campaigns: [],
+    settings: {
+      businessName: "MUSTARA",
+      phone: "",
+      email: "",
+      location: "",
+      currency: "TZS"
+    }
+  };
+}
 
 function loadDatabase() {
   try {
-    const saved = localStorage.getItem(DB_KEY);
-    if (!saved) return emptyDatabase();
+    const stored = localStorage.getItem(DB_KEY);
 
-    const data = JSON.parse(saved);
-    const defaults = emptyDatabase();
+    if (!stored) return emptyDatabase();
 
-    Object.keys(defaults).forEach(key => {
-      if (data[key] === undefined || data[key] === null) {
-        data[key] = defaults[key];
+    const parsed = JSON.parse(stored);
+    const fresh = emptyDatabase();
+
+    Object.keys(fresh).forEach(key => {
+      if (key === "settings") {
+        fresh.settings = {
+          ...fresh.settings,
+          ...(parsed.settings || {})
+        };
+      } else if (Array.isArray(parsed[key])) {
+        fresh[key] = parsed[key];
       }
     });
 
-    return data;
+    return fresh;
   } catch (error) {
     console.error("Database loading error:", error);
     return emptyDatabase();
   }
 }
-
-let db = loadDatabase();
 
 function saveDatabase() {
   try {
@@ -74,80 +79,82 @@ function saveDatabase() {
     renderAll();
     return true;
   } catch (error) {
-    alert("Unable to save data. Check your device storage.");
-    console.error(error);
+    console.error("Database saving error:", error);
+    alert("Data could not be saved. Check your phone storage.");
     return false;
   }
+}
+
+function makeId() {
+  return Date.now().toString(36) +
+    Math.random().toString(36).slice(2, 8);
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
 }
 
 function showMessage(message) {
   alert(message);
 }
 
-function formData(form) {
-  return Object.fromEntries(new FormData(form).entries());
+function getValue(form, name) {
+  const element = form.elements.namedItem(name);
+  return element ? element.value.trim() : "";
+}
+
+function setFormValues(form, data) {
+  Object.entries(data).forEach(([key, value]) => {
+    const element = form.elements.namedItem(key);
+    if (element) element.value = value ?? "";
+  });
 }
 
 function resetForm(form) {
   form.reset();
-  const id = form.querySelector('[name="id"]');
-  if (id) id.value = "";
+  const hidden = form.querySelector('input[type="hidden"]');
+  if (hidden) hidden.value = "";
 }
 
-function setForm(form, data) {
-  Object.entries(data).forEach(([key, value]) => {
-    const field = form.elements.namedItem(key);
-    if (field) field.value = value ?? "";
-  });
-}
 
-function getProduct(id) {
-  return db.products.find(product => product.id === id);
-}
-
-function getCustomer(id) {
-  return db.customers.find(customer => customer.id === id);
-}
-
-function getSupplier(id) {
-  return db.suppliers.find(supplier => supplier.id === id);
-}
+/* =========================================
+   CALCULATIONS
+   ========================================= */
 
 function currentStock(product) {
-  const movements = db.stockMovements
-    .filter(item => item.productId === product.id)
-    .reduce((total, item) => {
-      if (item.type === "in") return total + Number(item.quantity);
-      if (item.type === "out") return total - Number(item.quantity);
-      if (item.type === "adjustment") return Number(item.quantity);
-      return total;
-    }, 0);
+  let stock = Number(product.openingStock) || 0;
 
-  return Number(product.openingStock || 0) + movements;
+  db.stockMovements
+    .filter(item => item.productId === product.id)
+    .forEach(item => {
+      const quantity = Number(item.quantity) || 0;
+
+      if (item.type === "in") stock += quantity;
+      if (item.type === "out") stock -= quantity;
+      if (item.type === "adjustment") stock = quantity;
+    });
+
+  return stock;
 }
 
 function totalSales() {
-  return db.sales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
+  return db.sales.reduce(
+    (sum, sale) => sum + Number(sale.total || 0), 0
+  );
 }
 
 function totalPayments() {
-  const salePayments = db.sales.reduce(
-    (sum, sale) => sum + Number(sale.amountPaid || 0), 0
-  );
-
-  const otherPayments = db.payments.reduce(
-    (sum, payment) => sum + Number(payment.amount || 0), 0
-  );
-
-  return salePayments + otherPayments;
-}
-
-function totalDebts() {
   return db.sales.reduce(
-    (sum, sale) => sum + Math.max(
-      0,
-      Number(sale.total || 0) - Number(sale.amountPaid || 0)
-    ), 0
+    (sum, sale) => sum + Number(sale.amountPaid || 0), 0
+  ) +
+  db.payments.reduce(
+    (sum, payment) => sum + Number(payment.amount || 0), 0
   );
 }
 
@@ -157,32 +164,39 @@ function totalExpenses() {
   );
 }
 
-function totalCostOfGoods() {
-  return db.sales.reduce((sum, sale) => {
-    const product = getProduct(sale.productId);
-    return sum + Number(sale.quantity || 0) *
-      Number(product?.buyPrice || 0);
-  }, 0);
+function totalDebts() {
+  const salesBalance = db.sales.reduce(
+    (sum, sale) => sum +
+      Math.max(0, Number(sale.total || 0) -
+      Number(sale.amountPaid || 0)), 0
+  );
+
+  const extraPayments = db.payments.reduce(
+    (sum, payment) => sum + Number(payment.amount || 0), 0
+  );
+
+  return Math.max(0, salesBalance - extraPayments);
 }
+
+function estimatedProfit() {
+  const revenue = totalSales();
+
+  const cost = db.sales.reduce((sum, sale) => {
+    const product = db.products.find(p => p.id === sale.productId);
+    const unitCost = Number(
+      sale.unitCost ?? product?.buyPrice ?? 0
+    );
+
+    return sum + unitCost * Number(sale.quantity || 0);
+  }, 0);
+
+  return revenue - cost - totalExpenses();
+}
+
 
 /* =========================================
-   LOGIN AND SESSION
+   LOGIN AND LOGOUT
    ========================================= */
-
-function showApplication() {
-  $("#login-screen").hidden = true;
-  $("#main-app").hidden = false;
-  $("#today-date").textContent = new Date().toLocaleDateString();
-  showPage("dashboard");
-  renderAll();
-}
-
-function logout() {
-  sessionStorage.removeItem(SESSION_KEY);
-  $("#main-app").hidden = true;
-  $("#login-screen").hidden = false;
-  $("#login-form").reset();
-}
 
 $("#login-form").addEventListener("submit", event => {
   event.preventDefault();
@@ -195,753 +209,536 @@ $("#login-form").addEventListener("submit", event => {
     return;
   }
 
-  // Temporary demonstration login only.
-  // Replace with secure server-side authentication before real use.
+  // DEMO LOGIN ONLY - NOT SECURE AUTHENTICATION
   sessionStorage.setItem(SESSION_KEY, "demo");
+
   $("#login-error").textContent = "";
   showApplication();
 });
 
-$("#logout-btn").addEventListener("click", logout);
+function showApplication() {
+  $("#login-screen").hidden = true;
+  $("#main-app").hidden = false;
+
+  renderAll();
+  showPage("dashboard");
+}
+
+$("#logout-btn").addEventListener("click", () => {
+  sessionStorage.removeItem(SESSION_KEY);
+  $("#main-app").hidden = true;
+  $("#login-screen").hidden = false;
+  $("#login-form").reset();
+});
+
 
 /* =========================================
-   PAGE NAVIGATION
+   NAVIGATION
    ========================================= */
 
-function showPage(pageName) {
-  document.querySelectorAll(".page").forEach(page => {
-    page.hidden = page.id !== "page-" + pageName;
+function showPage(pageId) {
+  document.querySelectorAll(".page-section").forEach(section => {
+    section.classList.toggle("active", section.id === pageId);
   });
 
   document.querySelectorAll(".nav-link").forEach(button => {
     button.classList.toggle(
       "active",
-      button.dataset.page === pageName
+      button.dataset.page === pageId
     );
   });
 }
 
-$("#main-navigation").addEventListener("click", event => {
-  const button = event.target.closest("[data-page]");
-  if (!button) return;
-  showPage(button.dataset.page);
+document.querySelectorAll(".nav-link").forEach(button => {
+  button.addEventListener("click", () => {
+    showPage(button.dataset.page);
+  });
 });
+
 
 /* =========================================
    CUSTOMER MANAGEMENT
    ========================================= */
 
-$("#customer-form").addEventListener("submit", event => {
-  event.preventDefault();
-
-  const data = formData(event.currentTarget);
-  const id = data.id;
-
-  delete data.id;
-
-  if (id) {
-    const customer = getCustomer(id);
-    if (customer) Object.assign(customer, data);
-  } else {
-    db.customers.push({
-      id: makeId(),
-      createdAt: new Date().toISOString(),
-      ...data
-    });
-  }
-
-  resetForm(event.currentTarget);
-  saveDatabase();
-  showMessage("Customer saved successfully.");
-});
-
 function renderCustomers() {
   const container = $("#customers-list");
-  const search = ($("#customer-search").value || "").toLowerCase();
 
-  const customers = db.customers.filter(customer =>
-    [customer.name, customer.phone, customer.region, customer.district]
-      .join(" ").toLowerCase().includes(search)
-  );
-
-  if (!customers.length) {
-    container.innerHTML = '<p class="empty-state">No customers found.</p>';
+  if (!db.customers.length) {
+    container.innerHTML = '<p class="empty-state">No customers yet.</p>';
     return;
   }
 
   container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Phone</th>
-          <th>Location</th>
-          <th>Skin Type</th>
-          <th>Status</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${customers.map(customer => `
+    <div class="table-wrap">
+      <table>
+        <thead>
           <tr>
-            <td>${escapeHTML(customer.name)}</td>
-            <td>${escapeHTML(customer.phone)}</td>
-            <td>${escapeHTML(customer.area || customer.district || "")}</td>
-            <td>${escapeHTML(customer.skinType)}</td>
-            <td>${escapeHTML(customer.status)}</td>
-            <td>
-              <button class="secondary-btn" data-edit-customer="${customer.id}">Edit</button>
-              <button class="danger-btn" data-delete-customer="${customer.id}">Delete</button>
-            </td>
+            <th>Name</th>
+            <th>Phone</th>
+            <th>Location</th>
+            <th>Status</th>
+            <th>Actions</th>
           </tr>
-        `).join("")}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          ${db.customers.map(customer => `
+            <tr>
+              <td>${escapeHTML(customer.name)}</td>
+              <td>${escapeHTML(customer.phone)}</td>
+              <td>${escapeHTML(customer.region || "")}</td>
+              <td>${escapeHTML(customer.status || "")}</td>
+              <td>
+                <button data-action="edit-customer"
+                  data-id="${customer.id}">Edit</button>
+                <button data-action="delete-customer"
+                  data-id="${customer.id}">Delete</button>
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
   `;
 }
 
-$("#customer-search").addEventListener("input", renderCustomers);
+$("#customer-form").addEventListener("submit", event => {
+  event.preventDefault();
 
-$("#customers-list").addEventListener("click", event => {
-  const edit = event.target.closest("[data-edit-customer]");
-  const remove = event.target.closest("[data-delete-customer]");
+  const form = event.currentTarget;
+  const id = $("#customer-id").value;
 
-  if (edit) {
-    const customer = getCustomer(edit.dataset.editCustomer);
-    if (customer) {
-      setForm($("#customer-form"), customer);
-      $("#page-customers").scrollIntoView();
-    }
+  const data = {
+    id: id || makeId(),
+    name: getValue(form, "name"),
+    phone: getValue(form, "phone"),
+    region: getValue(form, "region"),
+    district: getValue(form, "district"),
+    area: getValue(form, "area"),
+    skinType: getValue(form, "skinType"),
+    skinConcerns: getValue(form, "skinConcerns"),
+    hairType: getValue(form, "hairType"),
+    hairConcerns: getValue(form, "hairConcerns"),
+    bodyConcerns: getValue(form, "bodyConcerns"),
+    allergies: getValue(form, "allergies"),
+    previousProducts: getValue(form, "previousProducts"),
+    problemProducts: getValue(form, "problemProducts"),
+    budget: Number(getValue(form, "budget")) || 0,
+    source: getValue(form, "source"),
+    status: getValue(form, "status"),
+    preferences: getValue(form, "preferences"),
+    notes: getValue(form, "notes")
+  };
+
+  if (!data.name || !data.phone) {
+    showMessage("Customer name and phone are required.");
+    return;
   }
 
-  if (remove && confirm("Delete this customer?")) {
-    db.customers = db.customers.filter(
-      item => item.id !== remove.dataset.deleteCustomer
-    );
-    saveDatabase();
+  const index = db.customers.findIndex(item => item.id === id);
+
+  if (index >= 0) db.customers[index] = data;
+  else db.customers.push(data);
+
+  if (saveDatabase()) {
+    resetForm(form);
+    showMessage("Customer saved successfully.");
   }
 });
+
 
 /* =========================================
    PRODUCT MANAGEMENT
    ========================================= */
 
-$("#product-form").addEventListener("submit", event => {
-  event.preventDefault();
-
-  const data = formData(event.currentTarget);
-  const id = data.id;
-
-  delete data.id;
-
-  data.buyPrice = Number(data.buyPrice || 0);
-  data.sellPrice = Number(data.sellPrice || 0);
-  data.openingStock = Number(data.openingStock || 0);
-  data.lowStockLimit = Number(data.lowStockLimit || 0);
-
-  if (id) {
-    const product = getProduct(id);
-    if (product) Object.assign(product, data);
-  } else {
-    db.products.push({
-      id: makeId(),
-      createdAt: new Date().toISOString(),
-      ...data
-    });
-  }
-
-  resetForm(event.currentTarget);
-  saveDatabase();
-  showMessage("Product saved successfully.");
-});
-
 function renderProducts() {
   const container = $("#products-list");
-  const search = ($("#product-search").value || "").toLowerCase();
 
-  const products = db.products.filter(product =>
-    [product.name, product.brand, product.category]
-      .join(" ").toLowerCase().includes(search)
-  );
-
-  if (!products.length) {
-    container.innerHTML = '<p class="empty-state">No products found.</p>';
+  if (!db.products.length) {
+    container.innerHTML = '<p class="empty-state">No products yet.</p>';
     return;
   }
 
   container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>Product</th>
-          <th>Brand</th>
-          <th>Category</th>
-          <th>Buy Price</th>
-          <th>Sell Price</th>
-          <th>Stock</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${products.map(product => `
+    <div class="table-wrap">
+      <table>
+        <thead>
           <tr>
-            <td>${escapeHTML(product.name)}</td>
-            <td>${escapeHTML(product.brand)}</td>
-            <td>${escapeHTML(product.category)}</td>
-            <td>${money(product.buyPrice)}</td>
-            <td>${money(product.sellPrice)}</td>
-            <td>${currentStock(product)}</td>
-            <td>
-              <button class="secondary-btn" data-edit-product="${product.id}">Edit</button>
-              <button class="danger-btn" data-delete-product="${product.id}">Delete</button>
-            </td>
+            <th>Product</th>
+            <th>Brand</th>
+            <th>Buying Price</th>
+            <th>Selling Price</th>
+            <th>Stock</th>
+            <th>Actions</th>
           </tr>
-        `).join("")}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          ${db.products.map(product => `
+            <tr>
+              <td>${escapeHTML(product.name)}</td>
+              <td>${escapeHTML(product.brand)}</td>
+              <td>${money(product.buyPrice)}</td>
+              <td>${money(product.sellPrice)}</td>
+              <td>${currentStock(product)}</td>
+              <td>
+                <button data-action="edit-product"
+                  data-id="${product.id}">Edit</button>
+                <button data-action="delete-product"
+                  data-id="${product.id}">Delete</button>
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
   `;
 }
 
-$("#product-search").addEventListener("input", renderProducts);
+$("#product-form").addEventListener("submit", event => {
+  event.preventDefault();
 
-$("#products-list").addEventListener("click", event => {
-  const edit = event.target.closest("[data-edit-product]");
-  const remove = event.target.closest("[data-delete-product]");
+  const form = event.currentTarget;
+  const id = $("#product-id").value;
 
-  if (edit) {
-    const product = getProduct(edit.dataset.editProduct);
-    if (product) setForm($("#product-form"), product);
+  const existing = db.products.find(item => item.id === id);
+
+  const data = {
+    id: id || makeId(),
+    name: getValue(form, "name"),
+    brand: getValue(form, "brand"),
+    category: getValue(form, "category"),
+    buyPrice: Number(getValue(form, "buyPrice")) || 0,
+    sellPrice: Number(getValue(form, "sellPrice")) || 0,
+    openingStock: existing
+      ? Number(existing.openingStock) || 0
+      : Number(getValue(form, "openingStock")) || 0,
+    lowStockLimit: Number(getValue(form, "lowStockLimit")) || 0,
+    supplierId: getValue(form, "supplierId"),
+    batchNumber: getValue(form, "batchNumber"),
+    expiryDate: getValue(form, "expiryDate"),
+    ingredients: getValue(form, "ingredients"),
+    description: getValue(form, "description")
+  };
+
+  if (!data.name) {
+    showMessage("Product name is required.");
+    return;
   }
 
-  if (remove && confirm("Delete this product?")) {
-    const id = remove.dataset.deleteProduct;
-    const used = db.sales.some(sale => sale.productId === id);
+  const index = db.products.findIndex(item => item.id === id);
 
-    if (used) {
-      showMessage("This product has sales records and cannot be deleted.");
-      return;
-    }
+  if (index >= 0) db.products[index] = data;
+  else db.products.push(data);
 
-    db.products = db.products.filter(item => item.id !== id);
-    saveDatabase();
+  if (saveDatabase()) {
+    resetForm(form);
+    showMessage("Product saved successfully.");
   }
 });
 
+
 /* =========================================
-   INVENTORY
+   INVENTORY MANAGEMENT
    ========================================= */
+
+function renderInventory() {
+  $("#inventory-list").innerHTML = db.products.length
+    ? `
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Available Stock</th>
+              <th>Low Stock Limit</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${db.products.map(product => `
+              <tr>
+                <td>${escapeHTML(product.name)}</td>
+                <td>${currentStock(product)}</td>
+                <td>${Number(product.lowStockLimit) || 0}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `
+    : '<p class="empty-state">No inventory available.</p>';
+
+  $("#stock-history").innerHTML = db.stockMovements.length
+    ? `
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Product</th>
+              <th>Type</th>
+              <th>Quantity</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${db.stockMovements.slice().reverse().map(item => {
+              const product = db.products.find(p => p.id === item.productId);
+              return `
+                <tr>
+                  <td>${escapeHTML(item.date)}</td>
+                  <td>${escapeHTML(product?.name || "Deleted product")}</td>
+                  <td>${escapeHTML(item.type)}</td>
+                  <td>${item.quantity}</td>
+                  <td>${escapeHTML(item.notes)}</td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    `
+    : '<p class="empty-state">No stock movements yet.</p>';
+}
 
 $("#stock-form").addEventListener("submit", event => {
   event.preventDefault();
 
-  const data = formData(event.currentTarget);
-  const product = getProduct(data.productId);
-  const quantity = Number(data.quantity);
+  const productId = $("#stock-product").value;
+  const type = $("#stock-type").value;
+  const quantity = Number($("#stock-quantity").value);
 
-  if (!product || quantity <= 0) {
+  const product = db.products.find(item => item.id === productId);
+
+  if (!product || !quantity || quantity <= 0) {
     showMessage("Select a product and enter a valid quantity.");
     return;
   }
 
-  if (data.type === "out" && quantity > currentStock(product)) {
+  if (type === "out" && quantity > currentStock(product)) {
     showMessage("Not enough stock available.");
     return;
   }
 
-  if (data.type === "adjustment" && quantity < 0) {
-    showMessage("Stock adjustment cannot be negative.");
+  if (type === "adjustment" && quantity < 0) {
+    showMessage("Stock cannot be negative.");
     return;
   }
 
   db.stockMovements.push({
     id: makeId(),
-    productId: product.id,
-    type: data.type,
+    productId,
+    type,
     quantity,
-    notes: data.notes,
+    notes: $("#stock-notes").value.trim(),
     date: today()
   });
 
-  resetForm(event.currentTarget);
-  saveDatabase();
-  showMessage("Stock movement saved.");
+  if (saveDatabase()) {
+    event.currentTarget.reset();
+    showMessage("Stock movement recorded.");
+  }
 });
 
-function renderInventory() {
-  $("#inventory-list").innerHTML = db.products.length
-    ? `
+
+/* =========================================
+   SALES MANAGEMENT
+   ========================================= */
+
+function renderSales() {
+  const container = $("#sales-list");
+
+  if (!db.sales.length) {
+    container.innerHTML = '<p class="empty-state">No sales recorded.</p>';
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="table-wrap">
       <table>
         <thead>
-          <tr><th>Product</th><th>Available Stock</th><th>Stock Status</th></tr>
+          <tr>
+            <th>Date</th>
+            <th>Customer</th>
+            <th>Product</th>
+            <th>Quantity</th>
+            <th>Total</th>
+            <th>Paid</th>
+            <th>Balance</th>
+          </tr>
         </thead>
         <tbody>
-          ${db.products.map(product => {
-            const stock = currentStock(product);
-            const low = stock <= Number(product.lowStockLimit || 0);
+          ${db.sales.slice().reverse().map(sale => {
+            const customer = db.customers.find(
+              item => item.id === sale.customerId
+            );
+            const product = db.products.find(
+              item => item.id === sale.productId
+            );
+
             return `
               <tr>
-                <td>${escapeHTML(product.name)}</td>
-                <td>${stock}</td>
-                <td>${low ? '<span class="low-stock">Low stock</span>' : "Available"}</td>
+                <td>${escapeHTML(sale.date)}</td>
+                <td>${escapeHTML(customer?.name || "Walk-in")}</td>
+                <td>${escapeHTML(product?.name || "Deleted product")}</td>
+                <td>${sale.quantity}</td>
+                <td>${money(sale.total)}</td>
+                <td>${money(sale.amountPaid)}</td>
+                <td>${money(Math.max(0, sale.total - sale.amountPaid))}</td>
               </tr>
             `;
           }).join("")}
         </tbody>
       </table>
-    `
-    : '<p class="empty-state">No products available.</p>';
-
-  $("#stock-history").innerHTML = db.stockMovements.length
-    ? `
-      <table>
-        <thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Quantity</th><th>Notes</th></tr></thead>
-        <tbody>
-          ${[...db.stockMovements].reverse().map(item => `
-            <tr>
-              <td>${escapeHTML(item.date)}</td>
-              <td>${escapeHTML(getProduct(item.productId)?.name || "Deleted product")}</td>
-              <td>${escapeHTML(item.type)}</td>
-              <td>${item.quantity}</td>
-              <td>${escapeHTML(item.notes)}</td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    `
-    : '<p class="empty-state">No stock movements recorded.</p>';
+    </div>
+  `;
 }
-
-/* =========================================
-   SALES / POS
-   ========================================= */
 
 $("#sale-form").addEventListener("submit", event => {
   event.preventDefault();
 
-  const data = formData(event.currentTarget);
-  const product = getProduct(data.productId);
-  const quantity = Number(data.quantity);
-  const discount = Number(data.discount || 0);
-  const amountPaid = Number(data.amountPaid || 0);
+  const productId = $("#sale-product").value;
+  const customerId = $("#sale-customer").value;
+  const quantity = Number($("#sale-quantity").value);
+  const discount = Number($("#sale-discount").value) || 0;
+  const amountPaid = Number($("#sale-amountPaid").value) || 0;
 
-  if (!product || quantity <= 0) {
-    showMessage("Select a valid product and quantity.");
+  const product = db.products.find(item => item.id === productId);
+
+  if (!product || !quantity || quantity <= 0) {
+    showMessage("Select a product and enter a valid quantity.");
     return;
   }
 
   if (quantity > currentStock(product)) {
-    showMessage("Insufficient stock.");
+    showMessage("Insufficient stock for this sale.");
     return;
   }
 
-  const subtotal = product.sellPrice * quantity;
+  const subtotal = Number(product.sellPrice) * quantity;
   const total = subtotal - discount;
 
-  if (discount < 0 || total < 0 || amountPaid < 0 || amountPaid > total) {
-    showMessage("Check discount and payment amounts.");
+  if (discount < 0 || discount > subtotal) {
+    showMessage("Invalid discount amount.");
+    return;
+  }
+
+  if (amountPaid < 0 || amountPaid > total) {
+    showMessage("Amount paid cannot exceed the sale total.");
     return;
   }
 
   const sale = {
     id: makeId(),
-    customerId: data.customerId,
-    productId: product.id,
-    productName: product.name,
+    date: today(),
+    customerId,
+    productId,
     quantity,
-    unitPrice: product.sellPrice,
-    subtotal,
     discount,
     total,
     amountPaid,
-    paymentMethod: data.paymentMethod,
-    notes: data.notes,
-    date: today()
+    paymentMethod: $("#sale-paymentMethod").value,
+    notes: $("#sale-notes").value.trim(),
+    unitCost: Number(product.buyPrice) || 0
   };
 
   db.sales.push(sale);
 
   db.stockMovements.push({
     id: makeId(),
-    productId: product.id,
+    productId,
     type: "out",
     quantity,
-    notes: "Sale " + sale.id,
+    notes: "Sale",
     date: today()
   });
 
-  resetForm(event.currentTarget);
-  saveDatabase();
-  showMessage("Sale recorded successfully.");
+  if (saveDatabase()) {
+    event.currentTarget.reset();
+    showMessage("Sale recorded successfully.");
+  }
 });
 
-function renderSales() {
-  $("#sales-list").innerHTML = db.sales.length
-    ? `
-      <table>
-        <thead>
-          <tr>
-            <th>Date</th><th>Product</th><th>Customer</th>
-            <th>Quantity</th><th>Total</th><th>Paid</th><th>Balance</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${[...db.sales].reverse().map(sale => `
-            <tr>
-              <td>${escapeHTML(sale.date)}</td>
-              <td>${escapeHTML(sale.productName)}</td>
-              <td>${escapeHTML(getCustomer(sale.customerId)?.name || "Walk-in")}</td>
-              <td>${sale.quantity}</td>
-              <td>${money(sale.total)}</td>
-              <td>${money(sale.amountPaid)}</td>
-              <td>${money(sale.total - sale.amountPaid)}</td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    `
-    : '<p class="empty-state">No sales recorded.</p>';
-}
 
 /* =========================================
-   CUSTOMER PAYMENTS
+   PAYMENTS AND FINANCE
    ========================================= */
+
+function renderPayments() {
+  const container = $("#finance");
+
+  let list = container.querySelector("#payment-history");
+
+  if (!list) {
+    list = document.createElement("div");
+    list.id = "payment-history";
+    list.className = "content-card";
+    container.appendChild(list);
+  }
+
+  list.innerHTML = `
+    <h2>Additional Payment Records</h2>
+    ${
+      db.payments.length
+        ? db.payments.map(payment => {
+            const customer = db.customers.find(
+              item => item.id === payment.customerId
+            );
+
+            return `
+              <p>
+                ${escapeHTML(customer?.name || "Unknown customer")}
+                — ${money(payment.amount)}
+                — ${escapeHTML(payment.date)}
+              </p>
+            `;
+          }).join("")
+        : '<p class="empty-state">No additional payments recorded.</p>'
+    }
+  `;
+}
 
 $("#payment-form").addEventListener("submit", event => {
   event.preventDefault();
 
-  const data = formData(event.currentTarget);
-  const amount = Number(data.amount);
+  const customerId = $("#payment-customer").value;
+  const amount = Number($("#payment-amount").value);
 
-  if (!getCustomer(data.customerId) || amount <= 0) {
+  if (!customerId || !amount || amount <= 0) {
     showMessage("Select a customer and enter a valid amount.");
+    return;
+  }
+
+  const customerSales = db.sales.filter(
+    sale => sale.customerId === customerId
+  );
+
+  const balance = customerSales.reduce(
+    (sum, sale) => sum +
+      Math.max(0, Number(sale.total) - Number(sale.amountPaid)), 0
+  );
+
+  const alreadyPaid = db.payments
+    .filter(payment => payment.customerId === customerId)
+    .reduce((sum, payment) => sum + Number(payment.amount), 0);
+
+  if (amount > Math.max(0, balance - alreadyPaid)) {
+    showMessage("Payment exceeds this customer's outstanding balance.");
     return;
   }
 
   db.payments.push({
     id: makeId(),
-    customerId: data.customerId,
+    customerId,
     amount,
-    method: data.method,
-    notes: data.notes,
+    method: $("#payment-method").value,
+    notes: $("#payment-notes").value.trim(),
     date: today()
   });
 
-  resetForm(event.currentTarget);
-  saveDatabase();
-  showMessage("Payment recorded.");
-});
-
-function renderPayments() {
-  $("#payments-list").innerHTML = db.payments.length
-    ? `
-      <table>
-        <thead><tr><th>Date</th><th>Customer</th><th>Amount</th><th>Method</th><th>Notes</th></tr></thead>
-        <tbody>
-          ${[...db.payments].reverse().map(payment => `
-            <tr>
-              <td>${escapeHTML(payment.date)}</td>
-              <td>${escapeHTML(getCustomer(payment.customerId)?.name || "Unknown")}</td>
-              <td>${money(payment.amount)}</td>
-              <td>${escapeHTML(payment.method)}</td>
-              <td>${escapeHTML(payment.notes)}</td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    `
-    : '<p class="empty-state">No payments recorded.</p>';
-}
-
-/* =========================================
-   EXPENSE MANAGEMENT
-   ========================================= */
-
-$("#expense-form").addEventListener("submit", event => {
-  event.preventDefault();
-
-  const data = formData(event.currentTarget);
-  const id = data.id;
-
-  data.amount = Number(data.amount);
-
-  if (data.amount <= 0) {
-    showMessage("Enter a valid expense amount.");
-    return;
-  }
-
-  if (id) {
-    const expense = db.expenses.find(item => item.id === id);
-    if (expense) Object.assign(expense, data);
-  } else {
-    db.expenses.push({
-      id: makeId(),
-      ...data
-    });
-  }
-
-  resetForm(event.currentTarget);
-  saveDatabase();
-  showMessage("Expense saved successfully.");
-});
-
-function renderExpenses() {
-  $("#expenses-list").innerHTML = db.expenses.length
-    ? `
-      <table>
-        <thead>
-          <tr><th>Date</th><th>Title</th><th>Category</th><th>Amount</th><th>Method</th><th>Notes</th><th>Actions</th></tr>
-        </thead>
-        <tbody>
-          ${[...db.expenses].reverse().map(expense => `
-            <tr>
-              <td>${escapeHTML(expense.date)}</td>
-              <td>${escapeHTML(expense.title)}</td>
-              <td>${escapeHTML(expense.category)}</td>
-              <td>${money(expense.amount)}</td>
-              <td>${escapeHTML(expense.method)}</td>
-              <td>${escapeHTML(expense.notes)}</td>
-              <td>
-                <button class="secondary-btn" data-edit-expense="${expense.id}">Edit</button>
-                <button class="danger-btn" data-delete-expense="${expense.id}">Delete</button>
-              </td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    `
-    : '<p class="empty-state">No expenses recorded.</p>';
-}
-
-$("#expenses-list").addEventListener("click", event => {
-  const edit = event.target.closest("[data-edit-expense]");
-  const remove = event.target.closest("[data-delete-expense]");
-
-  if (edit) {
-    const expense = db.expenses.find(item => item.id === edit.dataset.editExpense);
-    if (expense) setForm($("#expense-form"), expense);
-  }
-
-  if (remove && confirm("Delete this expense?")) {
-    db.expenses = db.expenses.filter(
-      item => item.id !== remove.dataset.deleteExpense
-    );
-    saveDatabase();
+  if (saveDatabase()) {
+    event.currentTarget.reset();
+    showMessage("Payment recorded.");
   }
 });
-
-/* =========================================
-   SUPPLIERS
-   ========================================= */
-
-$("#supplier-form").addEventListener("submit", event => {
-  event.preventDefault();
-
-  const data = formData(event.currentTarget);
-  const id = data.id;
-  delete data.id;
-
-  if (id) {
-    const supplier = getSupplier(id);
-    if (supplier) Object.assign(supplier, data);
-  } else {
-    db.suppliers.push({ id: makeId(), ...data });
-  }
-
-  resetForm(event.currentTarget);
-  saveDatabase();
-  showMessage("Supplier saved.");
-});
-
-function renderSuppliers() {
-  $("#suppliers-list").innerHTML = db.suppliers.length
-    ? `
-      <table>
-        <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Location</th><th>Products</th><th>Actions</th></tr></thead>
-        <tbody>
-          ${db.suppliers.map(supplier => `
-            <tr>
-              <td>${escapeHTML(supplier.name)}</td>
-              <td>${escapeHTML(supplier.phone)}</td>
-              <td>${escapeHTML(supplier.email)}</td>
-              <td>${escapeHTML(supplier.location)}</td>
-              <td>${escapeHTML(supplier.products)}</td>
-              <td>
-                <button class="secondary-btn" data-edit-supplier="${supplier.id}">Edit</button>
-                <button class="danger-btn" data-delete-supplier="${supplier.id}">Delete</button>
-              </td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    `
-    : '<p class="empty-state">No suppliers recorded.</p>';
-}
-
-$("#suppliers-list").addEventListener("click", event => {
-  const edit = event.target.closest("[data-edit-supplier]");
-  const remove = event.target.closest("[data-delete-supplier]");
-
-  if (edit) {
-    const supplier = getSupplier(edit.dataset.editSupplier);
-    if (supplier) setForm($("#supplier-form"), supplier);
-  }
-
-  if (remove && confirm("Delete this supplier?")) {
-    db.suppliers = db.suppliers.filter(
-      item => item.id !== remove.dataset.deleteSupplier
-    );
-    saveDatabase();
-  }
-});
-
-/* =========================================
-   MARKETING
-   ========================================= */
-
-$("#campaign-form").addEventListener("submit", event => {
-  event.preventDefault();
-
-  db.campaigns.push({
-    id: makeId(),
-    ...formData(event.currentTarget)
-  });
-
-  resetForm(event.currentTarget);
-  saveDatabase();
-  showMessage("Campaign saved.");
-});
-
-function renderMarketing() {
-  $("#campaigns-list").innerHTML = db.campaigns.length
-    ? `
-      <table>
-        <thead><tr><th>Campaign</th><th>Segment</th><th>Date</th><th>Notes</th></tr></thead>
-        <tbody>
-          ${db.campaigns.map(campaign => `
-            <tr>
-              <td>${escapeHTML(campaign.name)}</td>
-              <td>${escapeHTML(campaign.segment)}</td>
-              <td>${escapeHTML(campaign.date)}</td>
-              <td>${escapeHTML(campaign.notes)}</td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    `
-    : '<p class="empty-state">No campaigns recorded.</p>';
-
-  const followUps = db.customers.filter(customer =>
-    customer.status === "Inactive" || customer.status === "New"
-  );
-
-  $("#follow-up-list").innerHTML = followUps.length
-    ? `
-      <ul>
-        ${followUps.map(customer => `
-          <li>${escapeHTML(customer.name)} — ${escapeHTML(customer.phone)}
-          (${escapeHTML(customer.status)})</li>
-        `).join("")}
-      </ul>
-    `
-    : '<p class="empty-state">No customers currently need follow-up.</p>';
-}
-
-/* =========================================
-   SETTINGS
-   ========================================= */
-
-$("#settings-form").addEventListener("submit", event => {
-  event.preventDefault();
-  db.settings = formData(event.currentTarget);
-  saveDatabase();
-  showMessage("Settings saved.");
-});
-
-function renderSettings() {
-  setForm($("#settings-form"), db.settings);
-}
-
-/* =========================================
-   DROPDOWN LISTS
-   ========================================= */
-
-function fillSelect(selector, items, labelFunction, firstLabel) {
-  const select = $(selector);
-  if (!select) return;
-
-  const previousValue = select.value;
-
-  select.innerHTML = `<option value="">${escapeHTML(firstLabel)}</option>` +
-    items.map(item => `
-      <option value="${escapeHTML(item.id)}">${escapeHTML(labelFunction(item))}</option>
-    `).join("");
-
-  if (items.some(item => item.id === previousValue)) {
-    select.value = previousValue;
-  }
-}
-
-function renderSelects() {
-  fillSelect("#product-supplier", db.suppliers,
-    supplier => supplier.name, "Select Supplier");
-
-  fillSelect("#stock-product", db.products,
-    product => product.name, "Select Product");
-
-  fillSelect("#sale-product", db.products,
-    product => product.name, "Select Product");
-
-  fillSelect("#sale-customer", db.customers,
-    customer => customer.name, "Walk-in Customer");
-
-  fillSelect("#payment-customer", db.customers,
-    customer => customer.name, "Select Customer");
-}
-
-/* =========================================
-   DASHBOARD
-   ========================================= */
-
-function renderDashboard() {
-  const salesToday = db.sales
-    .filter(sale => sale.date === today())
-    .reduce((sum, sale) => sum + Number(sale.total), 0);
-
-  const expensesToday = db.expenses
-    .filter(expense => expense.date === today())
-    .reduce((sum, expense) => sum + Number(expense.amount), 0);
-
-  $("#stat-customers").textContent = db.customers.length;
-  $("#stat-products").textContent = db.products.length;
-  $("#stat-sales").textContent = money(salesToday);
-  $("#stat-expenses").textContent = money(expensesToday);
-  $("#stat-debts").textContent = money(totalDebts());
-
-  const estimatedProfit = totalSales() - totalCostOfGoods() - totalExpenses();
-  $("#stat-profit").textContent = money(estimatedProfit);
-
-  $("#dashboard-recent-sales").innerHTML = db.sales.length
-    ? db.sales.slice(-5).reverse().map(sale => `
-        <p>${escapeHTML(sale.date)} — ${escapeHTML(sale.productName)} —
-        ${money(sale.total)}</p>
-      `).join("")
-    : '<p class="empty-state">No sales yet.</p>';
-
-  const lowStock = db.products.filter(product =>
-    currentStock(product) <= Number(product.lowStockLimit || 0)
-  );
-
-  $("#dashboard-low-stock").innerHTML = lowStock.length
-    ? lowStock.map(product => `
-        <p class="low-stock">${escapeHTML(product.name)}:
-        ${currentStock(product)} remaining</p>
-      `).join("")
-    : '<p class="empty-state">No low-stock alerts.</p>';
-}
-
-/* =========================================
-   FINANCE
-   ========================================= */
 
 function renderFinance() {
   $("#finance-revenue").textContent = money(totalSales());
@@ -949,6 +746,240 @@ function renderFinance() {
   $("#finance-debts").textContent = money(totalDebts());
   $("#finance-expenses").textContent = money(totalExpenses());
 }
+
+
+/* =========================================
+   EXPENSE MANAGEMENT
+   ========================================= */
+
+function renderExpenses() {
+  const container = $("#expenses-list");
+
+  if (!db.expenses.length) {
+    container.innerHTML = '<p class="empty-state">No expenses recorded.</p>';
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Title</th>
+            <th>Category</th>
+            <th>Amount</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${db.expenses.map(expense => `
+            <tr>
+              <td>${escapeHTML(expense.date)}</td>
+              <td>${escapeHTML(expense.title)}</td>
+              <td>${escapeHTML(expense.category)}</td>
+              <td>${money(expense.amount)}</td>
+              <td>
+                <button data-action="edit-expense"
+                  data-id="${expense.id}">Edit</button>
+                <button data-action="delete-expense"
+                  data-id="${expense.id}">Delete</button>
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+$("#expense-form").addEventListener("submit", event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const id = $("#expense-id").value;
+
+  const data = {
+    id: id || makeId(),
+    title: getValue(form, "title"),
+    category: getValue(form, "category"),
+    amount: Number(getValue(form, "amount")) || 0,
+    date: getValue(form, "date"),
+    method: getValue(form, "method"),
+    notes: getValue(form, "notes")
+  };
+
+  if (!data.title || !data.amount || data.amount <= 0) {
+    showMessage("Enter a valid expense title and amount.");
+    return;
+  }
+
+  const index = db.expenses.findIndex(item => item.id === id);
+
+  if (index >= 0) db.expenses[index] = data;
+  else db.expenses.push(data);
+
+  if (saveDatabase()) {
+    resetForm(form);
+    $("#expense-date").value = today();
+    showMessage("Expense saved.");
+  }
+});
+
+
+/* =========================================
+   SUPPLIERS
+   ========================================= */
+
+function renderSuppliers() {
+  const container = $("#suppliers-list");
+
+  container.innerHTML = db.suppliers.length
+    ? db.suppliers.map(supplier => `
+        <div class="record-card">
+          <h3>${escapeHTML(supplier.name)}</h3>
+          <p>Phone: ${escapeHTML(supplier.phone)}</p>
+          <p>Email: ${escapeHTML(supplier.email)}</p>
+          <p>Location: ${escapeHTML(supplier.location)}</p>
+          <p>Products: ${escapeHTML(supplier.products)}</p>
+
+          <button data-action="edit-supplier"
+            data-id="${supplier.id}">Edit</button>
+
+          <button data-action="delete-supplier"
+            data-id="${supplier.id}">Delete</button>
+        </div>
+      `).join("")
+    : '<p class="empty-state">No suppliers added.</p>';
+}
+
+$("#supplier-form").addEventListener("submit", event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const id = $("#supplier-id").value;
+
+  const data = {
+    id: id || makeId(),
+    name: getValue(form, "name"),
+    phone: getValue(form, "phone"),
+    email: getValue(form, "email"),
+    location: getValue(form, "location"),
+    products: getValue(form, "products"),
+    notes: getValue(form, "notes")
+  };
+
+  if (!data.name) {
+    showMessage("Supplier name is required.");
+    return;
+  }
+
+  const index = db.suppliers.findIndex(item => item.id === id);
+
+  if (index >= 0) db.suppliers[index] = data;
+  else db.suppliers.push(data);
+
+  if (saveDatabase()) {
+    resetForm(form);
+    showMessage("Supplier saved.");
+  }
+});
+
+
+/* =========================================
+   MARKETING
+   ========================================= */
+
+function renderMarketing() {
+  $("#campaigns-list").innerHTML = db.campaigns.length
+    ? db.campaigns.map(campaign => `
+        <div class="record-card">
+          <h3>${escapeHTML(campaign.name)}</h3>
+          <p>Segment: ${escapeHTML(campaign.segment)}</p>
+          <p>Date: ${escapeHTML(campaign.date)}</p>
+          <p>${escapeHTML(campaign.notes)}</p>
+          <button data-action="delete-campaign"
+            data-id="${campaign.id}">Delete</button>
+        </div>
+      `).join("")
+    : '<p class="empty-state">No campaigns created.</p>';
+
+  const followUps = db.customers.filter(
+    customer => customer.status === "Potential"
+  );
+
+  $("#follow-up-list").innerHTML = followUps.length
+    ? followUps.map(customer => `
+        <p>
+          <strong>${escapeHTML(customer.name)}</strong>
+          — ${escapeHTML(customer.phone)}
+        </p>
+      `).join("")
+    : '<p class="empty-state">No potential customers to follow up.</p>';
+}
+
+$("#campaign-form").addEventListener("submit", event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+
+  db.campaigns.push({
+    id: makeId(),
+    name: getValue(form, "name"),
+    segment: getValue(form, "segment"),
+    date: getValue(form, "date"),
+    notes: getValue(form, "notes")
+  });
+
+  if (saveDatabase()) {
+    form.reset();
+    showMessage("Campaign saved.");
+  }
+});
+
+
+/* =========================================
+   DASHBOARD
+   ========================================= */
+
+function renderDashboard() {
+  $("#stat-customers").textContent = db.customers.length;
+  $("#stat-products").textContent = db.products.length;
+  $("#stat-sales").textContent = money(totalSales());
+  $("#stat-expenses").textContent = money(totalExpenses());
+  $("#stat-debts").textContent = money(totalDebts());
+  $("#stat-profit").textContent = money(estimatedProfit());
+
+  $("#recent-sales").innerHTML = db.sales.length
+    ? db.sales.slice(-5).reverse().map(sale => {
+        const product = db.products.find(
+          item => item.id === sale.productId
+        );
+
+        return `
+          <p>
+            ${escapeHTML(product?.name || "Product")}
+            — ${money(sale.total)}
+            — ${escapeHTML(sale.date)}
+          </p>
+        `;
+      }).join("")
+    : '<p class="empty-state">No recent sales.</p>';
+
+  const lowStock = db.products.filter(
+    product => currentStock(product) <= Number(product.lowStockLimit)
+  );
+
+  $("#low-stock-alerts").innerHTML = lowStock.length
+    ? lowStock.map(product => `
+        <p>
+          <strong>${escapeHTML(product.name)}</strong>
+          — Remaining: ${currentStock(product)}
+        </p>
+      `).join("")
+    : '<p class="empty-state">No low-stock alerts.</p>';
+}
+
 
 /* =========================================
    REPORTS AND BACKUP
@@ -962,6 +993,7 @@ function renderReports() {
     <p>Total Payments Recorded: <strong>${money(totalPayments())}</strong></p>
     <p>Total Expenses: <strong>${money(totalExpenses())}</strong></p>
     <p>Outstanding Sales Balances: <strong>${money(totalDebts())}</strong></p>
+    <p>Estimated Profit: <strong>${money(estimatedProfit())}</strong></p>
   `;
 }
 
@@ -972,9 +1004,14 @@ $("#export-data-btn").addEventListener("click", () => {
 
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
+
   link.href = url;
   link.download = "mustara-crm-backup-" + today() + ".json";
+
+  document.body.appendChild(link);
   link.click();
+  link.remove();
+
   URL.revokeObjectURL(url);
 });
 
@@ -989,17 +1026,29 @@ $("#import-data-file").addEventListener("change", async event => {
 
   try {
     const imported = JSON.parse(await file.text());
+
     const required = [
       "customers", "products", "suppliers", "sales",
-      "payments", "expenses", "stockMovements", "campaigns", "settings"
+      "payments", "expenses", "stockMovements", "campaigns"
     ];
 
-    if (!imported || required.some(key => !Array.isArray(imported[key]) && key !== "settings")
-      || typeof imported.settings !== "object") {
+    if (
+      !imported ||
+      required.some(key => !Array.isArray(imported[key])) ||
+      typeof imported.settings !== "object"
+    ) {
       throw new Error("Invalid backup structure.");
     }
 
-    db = imported;
+    db = {
+      ...emptyDatabase(),
+      ...imported,
+      settings: {
+        ...emptyDatabase().settings,
+        ...imported.settings
+      }
+    };
+
     saveDatabase();
     showMessage("Backup restored.");
   } catch (error) {
@@ -1009,8 +1058,9 @@ $("#import-data-file").addEventListener("change", async event => {
   event.target.value = "";
 });
 
+
 /* =========================================
-   AI ASSISTANT - LOCAL DEMONSTRATION
+   MUSTARA ASSISTANT - DEMO
    ========================================= */
 
 $("#assistant-form").addEventListener("submit", event => {
@@ -1018,24 +1068,201 @@ $("#assistant-form").addEventListener("submit", event => {
 
   const input = $("#assistant-input");
   const question = input.value.trim();
+
   if (!question) return;
 
   const messages = $("#assistant-messages");
+
   const userMessage = document.createElement("p");
   userMessage.textContent = "You: " + question;
   messages.appendChild(userMessage);
 
   const reply = document.createElement("p");
+
   reply.textContent =
-    "MUSTARA Assistant: I can currently provide basic business summaries only. " +
-    "Live AI connection has not been configured. Total customers: " +
-    db.customers.length + ". Total products: " + db.products.length +
-    ". Total recorded sales: " + money(totalSales()) + ".";
+    "MUSTARA Assistant: This is currently a basic demonstration. " +
+    "Live AI has not been connected. Customers: " +
+    db.customers.length + ". Products: " +
+    db.products.length + ". Sales: " + money(totalSales()) + ".";
 
   messages.appendChild(reply);
+
   input.value = "";
   messages.scrollTop = messages.scrollHeight;
 });
+
+
+/* =========================================
+   SETTINGS
+   ========================================= */
+
+function renderSettings() {
+  const form = $("#settings-form");
+
+  Object.entries(db.settings).forEach(([key, value]) => {
+    const element = form.elements.namedItem(key);
+    if (element && document.activeElement !== element) {
+      element.value = value ?? "";
+    }
+  });
+}
+
+$("#settings-form").addEventListener("submit", event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+
+  db.settings = {
+    businessName: getValue(form, "businessName"),
+    phone: getValue(form, "phone"),
+    email: getValue(form, "email"),
+    location: getValue(form, "location"),
+    currency: getValue(form, "currency") || "TZS"
+  };
+
+  if (saveDatabase()) {
+    showMessage("Business settings saved.");
+  }
+});
+
+
+/* =========================================
+   DROPDOWN LISTS
+   ========================================= */
+
+function renderSelects() {
+  const customerOptions = db.customers.map(customer => `
+    <option value="${customer.id}">
+      ${escapeHTML(customer.name)}
+    </option>
+  `).join("");
+
+  const productOptions = db.products.map(product => `
+    <option value="${product.id}">
+      ${escapeHTML(product.name)} — ${money(product.sellPrice)}
+    </option>
+  `).join("");
+
+  const supplierOptions = db.suppliers.map(supplier => `
+    <option value="${supplier.id}">
+      ${escapeHTML(supplier.name)}
+    </option>
+  `).join("");
+
+  $("#sale-customer").innerHTML =
+    '<option value="">Walk-in Customer</option>' + customerOptions;
+
+  $("#payment-customer").innerHTML =
+    '<option value="">Select customer</option>' + customerOptions;
+
+  $("#sale-product").innerHTML =
+    '<option value="">Select product</option>' + productOptions;
+
+  $("#stock-product").innerHTML =
+    '<option value="">Select product</option>' + productOptions;
+
+  $("#product-supplierId").innerHTML =
+    '<option value="">Select supplier</option>' + supplierOptions;
+}
+
+
+/* =========================================
+   EDIT AND DELETE ACTIONS
+   ========================================= */
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-action]");
+  if (!button) return;
+
+  const id = button.dataset.id;
+  const action = button.dataset.action;
+
+  const collections = {
+    customer: db.customers,
+    product: db.products,
+    expense: db.expenses,
+    supplier: db.suppliers,
+    campaign: db.campaigns
+  };
+
+  const type = action.split("-")[1];
+  const collection = collections[type];
+
+  if (!collection) return;
+
+  const item = collection.find(record => record.id === id);
+  if (!item) return;
+
+  if (action.startsWith("edit-")) {
+    const forms = {
+      customer: $("#customer-form"),
+      product: $("#product-form"),
+      expense: $("#expense-form"),
+      supplier: $("#supplier-form")
+    };
+
+    const form = forms[type];
+    if (!form) return;
+
+    setFormValues(form, item);
+
+    const idInput = form.querySelector('input[type="hidden"]');
+    if (idInput) idInput.value = id;
+
+    showPage(type === "customer" ? "customers" : type === "product" ? "products" : type === "expense" ? "expenses" : "suppliers");
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
+
+  if (!action.startsWith("delete-")) return;
+
+  if (!confirm("Are you sure you want to delete this record?")) {
+    return;
+  }
+
+  if (type === "product") {
+    const usedInSales = db.sales.some(sale => sale.productId === id);
+
+    if (usedInSales) {
+      showMessage("This product is linked to sales and cannot be deleted.");
+      return;
+    }
+
+    db.stockMovements = db.stockMovements.filter(
+      movement => movement.productId !== id
+    );
+  }
+
+  collection.splice(collection.indexOf(item), 1);
+
+  if (saveDatabase()) {
+    showMessage("Record deleted.");
+  }
+});
+
+
+/* =========================================
+   INITIALIZE APPLICATION
+   ========================================= */
+
+document.addEventListener("DOMContentLoaded", () => {
+  $("#expense-date").value = today();
+
+  const dateDisplay = $("#current-date");
+  if (dateDisplay) {
+    dateDisplay.textContent = today();
+  }
+
+  renderAll();
+
+  if (sessionStorage.getItem(SESSION_KEY) === "demo") {
+    showApplication();
+  } else {
+    $("#main-app").hidden = true;
+    $("#login-screen").hidden = false;
+  }
+});
+
 
 /* =========================================
    RENDER EVERYTHING
@@ -1056,20 +1283,3 @@ function renderAll() {
   renderReports();
   renderSettings();
 }
-
-/* =========================================
-   APPLICATION START
-   ========================================= */
-
-document.addEventListener("DOMContentLoaded", () => {
-  $("#expense-form").elements.namedItem("date").value = today();
-
-  if (sessionStorage.getItem(SESSION_KEY) === "demo") {
-    showApplication();
-  } else {
-    $("#main-app").hidden = true;
-    $("#login-screen").hidden = false;
-  }
-
-  renderAll();
-});
