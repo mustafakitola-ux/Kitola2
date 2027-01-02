@@ -1,177 +1,162 @@
 
+
 <!DOCTYPE html>
-<html lang="sw">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#40452F">
-  <meta name="description" content="MUSTARA Beauty Business Management System">
 
   <title>MUSTARA CRM</title>
 
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" type="image/png" href="./icon-192.png">
-  <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./style.css">
+  <meta name="description" content="MUSTARA Beauty Business Management System">
 
-  <script src="./script.js" defer></script>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
 </head>
 
 <body>
 
   <!-- LOGIN SCREEN -->
-  <section id="login-screen" class="login-screen">
-    <div class="login-card">
-      <div class="brand-logo">
-        <h1>MUSTARA</h1>
-        <p>ROOTED IN BEAUTY</p>
-      </div>
-
-      <h2>Welcome Back</h2>
-      <p>Sign in to manage your business.</p>
+  <div class="login-screen" id="login-screen">
+    <div class="content-card">
+      <h1>MUSTARA</h1>
+      <p>Rooted in Beauty</p>
+      <h2>Business Login</h2>
 
       <form id="login-form">
         <label for="login-email">Email</label>
-        <input
-          type="email"
-          id="login-email"
-          placeholder="Enter your email"
-          required
-        >
+        <input id="login-email" type="email" required>
 
         <label for="login-password">Password</label>
-        <input
-          type="password"
-          id="login-password"
-          placeholder="Enter your password"
-          required
-        >
+        <input id="login-password" type="password" required>
 
-        <p id="login-error" class="error-message"></p>
-
-        <button type="submit">Sign In</button>
+        <button type="submit">Login</button>
       </form>
+
+      <p id="login-error"></p>
     </div>
-  </section>
+  </div>
 
 
   <!-- MAIN APPLICATION -->
-  <div id="main-app" class="main-app" hidden>
+  <div class="main-app" id="main-app" hidden>
 
-    <!-- TOP BAR -->
-    <header class="topbar">
-      <div class="topbar-brand">
-        <h2>MUSTARA</h2>
-        <span>ROOTED IN BEAUTY</span>
+    <header class="app-header">
+      <div>
+        <h1>MUSTARA</h1>
+        <p>Rooted in Beauty</p>
       </div>
 
-      <div class="topbar-actions">
-        <span id="current-date"></span>
-        <button type="button" id="logout-btn">Logout</button>
-      </div>
+      <button type="button" id="logout-btn">Logout</button>
     </header>
 
 
     <div class="app-layout">
 
-      <!-- SIDEBAR -->
-      <aside class="sidebar">
-        <nav class="main-navigation">
+      <!-- NAVIGATION -->
+      <nav class="sidebar">
 
-          <button type="button" class="nav-link active" data-page="dashboard">
-            Dashboard
-          </button>
+        <button type="button" class="nav-link active" data-page="dashboard">
+          Dashboard
+        </button>
 
-          <button type="button" class="nav-link" data-page="customers">
-            Customers
-          </button>
+        <button type="button" class="nav-link" data-page="customers">
+          Customers
+        </button>
 
-          <button type="button" class="nav-link" data-page="products">
-            Products
-          </button>
+        <button type="button" class="nav-link" data-page="products">
+          Products
+        </button>
 
-          <button type="button" class="nav-link" data-page="inventory">
-            Inventory
-          </button>
+        <button type="button" class="nav-link" data-page="inventory">
+          Inventory
+        </button>
 
-          <button type="button" class="nav-link" data-page="sales">
-            Sales / POS
-          </button>
+        <button type="button" class="nav-link" data-page="sales">
+          Sales / POS
+        </button>
 
-          <button type="button" class="nav-link" data-page="finance">
-            Finance
-          </button>
+        <button type="button" class="nav-link" data-page="finance">
+          Finance
+        </button>
 
-          <button type="button" class="nav-link" data-page="expenses">
-            Expenses
-          </button>
+        <button type="button" class="nav-link" data-page="expenses">
+          Expenses
+        </button>
 
-          <button type="button" class="nav-link" data-page="suppliers">
-            Suppliers
-          </button>
+        <button type="button" class="nav-link" data-page="suppliers">
+          Suppliers
+        </button>
 
-          <button type="button" class="nav-link" data-page="marketing">
-            Marketing
-          </button>
+        <button type="button" class="nav-link" data-page="marketing">
+          Marketing
+        </button>
 
-          <button type="button" class="nav-link" data-page="reports">
-            Reports
-          </button>
+        <button type="button" class="nav-link" data-page="reports">
+          Reports
+        </button>
 
-          <button type="button" class="nav-link" data-page="assistant">
-            MUSTARA AI
-          </button>
+        <button type="button" class="nav-link" data-page="assistant">
+          MUSTARA AI
+        </button>
 
-          <button type="button" class="nav-link" data-page="settings">
-            Settings
-          </button>
+        <button type="button" class="nav-link" data-page="settings">
+          Settings
+        </button>
 
-        </nav>
-      </aside>
+      </nav>
 
 
       <!-- MAIN CONTENT -->
-      <main class="content-area">
+      <main class="main-content">
 
 
         <!-- DASHBOARD -->
         <section id="dashboard" class="page-section active">
+
           <div class="page-heading">
             <h1>Business Dashboard</h1>
             <p>Overview of your MUSTARA business.</p>
+            <p id="current-date"></p>
           </div>
 
           <div class="dashboard-grid">
 
-            <article class="stat-card">
+            <div class="content-card">
               <h3>Total Customers</h3>
-              <p id="stat-customers">0</p>
-            </article>
+              <h2 id="total-customers">0</h2>
+            </div>
 
-            <article class="stat-card">
+            <div class="content-card">
               <h3>Total Products</h3>
-              <p id="stat-products">0</p>
-            </article>
+              <h2 id="total-products">0</h2>
+            </div>
 
-            <article class="stat-card">
+            <div class="content-card">
               <h3>Total Sales</h3>
-              <p id="stat-sales">0</p>
-            </article>
+              <h2 id="total-sales">0</h2>
+            </div>
 
-            <article class="stat-card">
+            <div class="content-card">
+              <h3>Total Revenue</h3>
+              <h2 id="total-revenue">0</h2>
+            </div>
+
+            <div class="content-card">
               <h3>Total Expenses</h3>
-              <p id="stat-expenses">0</p>
-            </article>
+              <h2 id="total-expenses">0</h2>
+            </div>
 
-            <article class="stat-card">
-              <h3>Customer Debts</h3>
-              <p id="stat-debts">0</p>
-            </article>
+            <div class="content-card">
+              <h3>Outstanding Debts</h3>
+              <h2 id="total-debts">0</h2>
+            </div>
 
-            <article class="stat-card">
+            <div class="content-card">
               <h3>Estimated Profit</h3>
-              <p id="stat-profit">0</p>
-            </article>
+              <h2 id="total-profit">0</h2>
+            </div>
 
           </div>
 
@@ -184,20 +169,24 @@
             <h2>Low Stock Alerts</h2>
             <div id="low-stock-alerts"></div>
           </div>
+
         </section>
 
 
         <!-- CUSTOMERS -->
         <section id="customers" class="page-section">
+
           <div class="page-heading">
             <h1>Customer Management</h1>
-            <p>Manage customer profiles and beauty needs.</p>
+            <p>Manage customer profiles and beauty preferences.</p>
           </div>
 
           <div class="content-card">
+
             <h2>Add / Edit Customer</h2>
 
             <form id="customer-form">
+
               <input type="hidden" id="customer-id">
 
               <label for="customer-name">Customer Name</label>
@@ -218,12 +207,11 @@
               <label for="customer-skinType">Skin Type</label>
               <select id="customer-skinType">
                 <option value="">Select skin type</option>
-                <option>Oily</option>
-                <option>Dry</option>
-                <option>Combination</option>
-                <option>Normal</option>
-                <option>Sensitive</option>
-                <option>Unknown</option>
+                <option value="Oily">Oily</option>
+                <option value="Dry">Dry</option>
+                <option value="Combination">Combination</option>
+                <option value="Normal">Normal</option>
+                <option value="Sensitive">Sensitive</option>
               </select>
 
               <label for="customer-skinConcerns">Skin Concerns</label>
@@ -244,14 +232,22 @@
               <label for="customer-previousProducts">Previous Products</label>
               <textarea id="customer-previousProducts"></textarea>
 
-              <label for="customer-problemProducts">Products Causing Problems</label>
+              <label for="customer-problemProducts">Products That Caused Problems</label>
               <textarea id="customer-problemProducts"></textarea>
 
               <label for="customer-budget">Customer Budget</label>
               <input id="customer-budget" type="number" min="0">
 
               <label for="customer-source">Customer Source</label>
-              <input id="customer-source" type="text">
+              <select id="customer-source">
+                <option value="">Select source</option>
+                <option value="WhatsApp">WhatsApp</option>
+                <option value="Instagram">Instagram</option>
+                <option value="Facebook">Facebook</option>
+                <option value="TikTok">TikTok</option>
+                <option value="Referral">Referral</option>
+                <option value="Other">Other</option>
+              </select>
 
               <label for="customer-status">Customer Status</label>
               <select id="customer-status">
@@ -263,11 +259,12 @@
               <label for="customer-preferences">Preferences</label>
               <textarea id="customer-preferences"></textarea>
 
-              <label for="customer-notes">Notes</label>
+              <label for="customer-notes">Additional Notes</label>
               <textarea id="customer-notes"></textarea>
 
               <button type="submit">Save Customer</button>
-              <button type="reset" class="secondary-btn">Clear Form</button>
+              <button type="reset">Clear Form</button>
+
             </form>
           </div>
 
@@ -275,20 +272,24 @@
             <h2>Customer Records</h2>
             <div id="customers-list"></div>
           </div>
+
         </section>
 
 
         <!-- PRODUCTS -->
         <section id="products" class="page-section">
+
           <div class="page-heading">
             <h1>Product Management</h1>
             <p>Manage products, prices and product information.</p>
           </div>
 
           <div class="content-card">
+
             <h2>Add / Edit Product</h2>
 
             <form id="product-form">
+
               <input type="hidden" id="product-id">
 
               <label for="product-name">Product Name</label>
@@ -298,7 +299,15 @@
               <input id="product-brand" type="text">
 
               <label for="product-category">Category</label>
-              <input id="product-category" type="text">
+              <select id="product-category">
+                <option value="">Select category</option>
+                <option value="Skincare">Skincare</option>
+                <option value="Body Care">Body Care</option>
+                <option value="Hair Care">Hair Care</option>
+                <option value="Cosmetics">Cosmetics</option>
+                <option value="Accessories">Accessories</option>
+                <option value="Other">Other</option>
+              </select>
 
               <label for="product-buyPrice">Buying Price</label>
               <input id="product-buyPrice" type="number" min="0" required>
@@ -326,11 +335,12 @@
               <label for="product-ingredients">Ingredients / INCI</label>
               <textarea id="product-ingredients"></textarea>
 
-              <label for="product-description">Description</label>
+              <label for="product-description">Product Description</label>
               <textarea id="product-description"></textarea>
 
               <button type="submit">Save Product</button>
-              <button type="reset" class="secondary-btn">Clear Form</button>
+              <button type="reset">Clear Form</button>
+
             </form>
           </div>
 
@@ -338,20 +348,24 @@
             <h2>Product Records</h2>
             <div id="products-list"></div>
           </div>
+
         </section>
 
 
         <!-- INVENTORY -->
         <section id="inventory" class="page-section">
+
           <div class="page-heading">
             <h1>Inventory Management</h1>
-            <p>Monitor stock movements and available products.</p>
+            <p>Monitor stock levels and stock movements.</p>
           </div>
 
           <div class="content-card">
+
             <h2>Record Stock Movement</h2>
 
             <form id="stock-form">
+
               <label for="stock-product">Product</label>
               <select id="stock-product" required>
                 <option value="">Select product</option>
@@ -371,6 +385,7 @@
               <textarea id="stock-notes"></textarea>
 
               <button type="submit">Save Stock Movement</button>
+
             </form>
           </div>
 
@@ -383,23 +398,27 @@
             <h2>Stock Movement History</h2>
             <div id="stock-history"></div>
           </div>
+
         </section>
 
 
         <!-- SALES -->
         <section id="sales" class="page-section">
+
           <div class="page-heading">
             <h1>Sales / Point of Sale</h1>
             <p>Record customer purchases and payments.</p>
           </div>
 
           <div class="content-card">
+
             <h2>Record New Sale</h2>
 
             <form id="sale-form">
+
               <label for="sale-customer">Customer</label>
-              <select id="sale-customer">
-                <option value="">Walk-in Customer</option>
+              <select id="sale-customer" required>
+                <option value="">Select customer</option>
               </select>
 
               <label for="sale-product">Product</label>
@@ -430,6 +449,7 @@
               <textarea id="sale-notes"></textarea>
 
               <button type="submit">Save Sale</button>
+
             </form>
           </div>
 
@@ -437,42 +457,43 @@
             <h2>Sales History</h2>
             <div id="sales-list"></div>
           </div>
+
         </section>
 
 
         <!-- FINANCE -->
         <section id="finance" class="page-section">
+
           <div class="page-heading">
             <h1>Finance Management</h1>
-            <p>Monitor revenue, payments and customer debts.</p>
-          </div>
-
-          <div class="dashboard-grid">
-            <article class="stat-card">
-              <h3>Revenue</h3>
-              <p id="finance-revenue">0</p>
-            </article>
-
-            <article class="stat-card">
-              <h3>Payments Received</h3>
-              <p id="finance-payments">0</p>
-            </article>
-
-            <article class="stat-card">
-              <h3>Outstanding Debts</h3>
-              <p id="finance-debts">0</p>
-            </article>
-
-            <article class="stat-card">
-              <h3>Expenses</h3>
-              <p id="finance-expenses">0</p>
-            </article>
+            <p>Monitor revenue, payments, debts and expenses.</p>
           </div>
 
           <div class="content-card">
-            <h2>Record Customer Payment</h2>
+            <h2>Total Revenue</h2>
+            <div id="finance-revenue">0</div>
+          </div>
+
+          <div class="content-card">
+            <h2>Payments Received</h2>
+            <div id="finance-payments">0</div>
+          </div>
+
+          <div class="content-card">
+            <h2>Outstanding Debts</h2>
+            <div id="finance-debts">0</div>
+          </div>
+
+          <div class="content-card">
+            <h2>Total Expenses</h2>
+            <div id="finance-expenses">0</div>
+          </div>
+
+          <div class="content-card">
+            <h2>Record Additional Customer Payment</h2>
 
             <form id="payment-form">
+
               <label for="payment-customer">Customer</label>
               <select id="payment-customer" required>
                 <option value="">Select customer</option>
@@ -495,32 +516,45 @@
               <textarea id="payment-notes"></textarea>
 
               <button type="submit">Save Payment</button>
+
             </form>
           </div>
+
         </section>
 
 
         <!-- EXPENSES -->
         <section id="expenses" class="page-section">
+
           <div class="page-heading">
             <h1>Business Expenses</h1>
-            <p>Record and monitor business expenditure.</p>
+            <p>Record and manage business expenses.</p>
           </div>
 
           <div class="content-card">
+
             <h2>Add / Edit Expense</h2>
 
             <form id="expense-form">
+
               <input type="hidden" id="expense-id">
 
               <label for="expense-title">Expense Title</label>
               <input id="expense-title" type="text" required>
 
               <label for="expense-category">Category</label>
-              <input id="expense-category" type="text" required>
+              <select id="expense-category">
+                <option value="Transport">Transport</option>
+                <option value="Stock">Stock Purchase</option>
+                <option value="Marketing">Marketing</option>
+                <option value="Packaging">Packaging</option>
+                <option value="Rent">Rent</option>
+                <option value="Communication">Communication</option>
+                <option value="Other">Other</option>
+              </select>
 
               <label for="expense-amount">Amount</label>
-              <input id="expense-amount" type="number" min="1" required>
+              <input id="expense-amount" type="number" min="0" required>
 
               <label for="expense-date">Date</label>
               <input id="expense-date" type="date" required>
@@ -539,7 +573,8 @@
               <textarea id="expense-notes"></textarea>
 
               <button type="submit">Save Expense</button>
-              <button type="reset" class="secondary-btn">Clear Form</button>
+              <button type="reset">Clear Form</button>
+
             </form>
           </div>
 
@@ -547,20 +582,24 @@
             <h2>Expense Records</h2>
             <div id="expenses-list"></div>
           </div>
+
         </section>
 
 
         <!-- SUPPLIERS -->
         <section id="suppliers" class="page-section">
+
           <div class="page-heading">
             <h1>Supplier Management</h1>
             <p>Manage your business suppliers.</p>
           </div>
 
           <div class="content-card">
+
             <h2>Add / Edit Supplier</h2>
 
             <form id="supplier-form">
+
               <input type="hidden" id="supplier-id">
 
               <label for="supplier-name">Supplier Name</label>
@@ -582,6 +621,8 @@
               <textarea id="supplier-notes"></textarea>
 
               <button type="submit">Save Supplier</button>
+              <button type="reset">Clear Form</button>
+
             </form>
           </div>
 
@@ -589,20 +630,24 @@
             <h2>Supplier Records</h2>
             <div id="suppliers-list"></div>
           </div>
+
         </section>
 
 
         <!-- MARKETING -->
         <section id="marketing" class="page-section">
+
           <div class="page-heading">
             <h1>Marketing & Follow-up</h1>
             <p>Organise customer campaigns and follow-ups.</p>
           </div>
 
           <div class="content-card">
+
             <h2>Create Campaign</h2>
 
             <form id="campaign-form">
+
               <label for="campaign-name">Campaign Name</label>
               <input id="campaign-name" type="text" required>
 
@@ -621,6 +666,7 @@
               <textarea id="campaign-notes"></textarea>
 
               <button type="submit">Save Campaign</button>
+
             </form>
           </div>
 
@@ -633,11 +679,13 @@
             <h2>Customer Follow-up</h2>
             <div id="follow-up-list"></div>
           </div>
+
         </section>
 
 
         <!-- REPORTS -->
         <section id="reports" class="page-section">
+
           <div class="page-heading">
             <h1>Business Reports</h1>
             <p>Review and export business information.</p>
@@ -663,21 +711,26 @@
               accept=".json,application/json"
             >
           </div>
+
         </section>
 
 
         <!-- MUSTARA AI -->
         <section id="assistant" class="page-section">
+
           <div class="page-heading">
             <h1>MUSTARA AI Assistant</h1>
             <p>Your business assistant.</p>
           </div>
 
           <div class="content-card">
+
             <div id="assistant-messages"></div>
 
             <form id="assistant-form">
+
               <label for="assistant-input">Ask a question</label>
+
               <textarea
                 id="assistant-input"
                 placeholder="Type your question..."
@@ -685,19 +738,23 @@
               ></textarea>
 
               <button type="submit">Send Message</button>
+
             </form>
           </div>
+
         </section>
 
 
         <!-- SETTINGS -->
         <section id="settings" class="page-section">
+
           <div class="page-heading">
             <h1>Business Settings</h1>
             <p>Manage your business information.</p>
           </div>
 
           <div class="content-card">
+
             <form id="settings-form">
 
               <label for="settings-businessName">Business Name</label>
@@ -719,8 +776,11 @@
               </select>
 
               <button type="submit">Save Settings</button>
+
             </form>
+
           </div>
+
         </section>
 
       </main>
@@ -728,20 +788,20 @@
   </div>
 
 
-  <!-- SERVICE WORKER REGISTRATION -->
+  <!-- SERVICE WORKER -->
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
         navigator.serviceWorker.register("./Sw.js")
           .catch(function (error) {
-            console.error(
-              "MUSTARA service worker registration failed:",
-              error
-            );
+            console.error("Service worker registration failed:", error);
           });
       });
     }
   </script>
+
+  <!-- APPLICATION SCRIPT -->
+  <script src="./script.js"></script>
 
 </body>
 </html>
